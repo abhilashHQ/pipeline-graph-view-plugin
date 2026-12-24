@@ -285,6 +285,25 @@ describe("when the run has failed", () => {
   });
 });
 
+it("follows the running step after earlier failures", async () => {
+  (model.getRunSteps as Mock).mockResolvedValue({
+    runIsComplete: false,
+    steps: [
+      { ...mockSteps[0], state: "failure" },
+      { ...mockSteps[0], id: "step-1b", state: "failure" },
+      mockSteps[1],
+    ],
+  });
+
+  const { result, unmount } = renderHook(() =>
+    useStepsPoller({ currentRunPath: "/run/1", currentRunStartTime: 1337 }),
+  );
+
+  await waitFor(() => expect(result.current.openStage?.id).toBe("stage-2"));
+  expect(result.current.expandedSteps).toEqual(["step-2"]);
+  unmount();
+});
+
 it("still expands the running step when failed steps are not expanded", async () => {
   const { result, unmount } = renderHook(() =>
     useStepsPoller({
@@ -573,6 +592,11 @@ describe("the step opened for a finished run", () => {
     [["unstable", "success", "success"], 1],
     [["success", "unstable", "unstable"], 2],
     [["success", "unstable", "failure"], 3],
+    [["failure", "success", "failure", "success"], 3],
+    [["failure", "unstable", "FAILURE"], 3],
+    [["aborted", "aborted"], 1],
+    [["aborted", "failure"], 1],
+    [["failure", "aborted"], 1],
     [["success", "failure", "unstable"], 2],
     [["success", "unstable", "aborted"], 3],
     [["success", "success"], 2],
