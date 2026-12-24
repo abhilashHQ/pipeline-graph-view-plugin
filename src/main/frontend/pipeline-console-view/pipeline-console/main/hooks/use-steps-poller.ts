@@ -128,6 +128,7 @@ function getDefaultSelectedStep(steps: StepInfo[], runIsComplete: boolean) {
   if (!steps || steps.length === 0 || !selectedStep) {
     return null;
   }
+  let lastFailedStep: StepInfo | undefined;
   let firstUnstableStep: StepInfo | undefined;
   for (const step of steps) {
     const stepResult = step.state.toLowerCase() as Result;
@@ -139,9 +140,12 @@ function getDefaultSelectedStep(steps: StepInfo[], runIsComplete: boolean) {
         // Return first running/queued/paused step.
         return step;
       case Result.failure:
+        // An earlier failure may have been caught by catchError.
+        if (runIsComplete) lastFailedStep = step;
+        continue;
       case Result.aborted:
         if (runIsComplete) {
-          return step;
+          return lastFailedStep ?? step;
         }
         continue;
       case Result.unstable:
@@ -157,7 +161,7 @@ function getDefaultSelectedStep(steps: StepInfo[], runIsComplete: boolean) {
         }
     }
   }
-  return firstUnstableStep ?? selectedStep;
+  return lastFailedStep ?? firstUnstableStep ?? selectedStep;
 }
 
 function isFailedStep(step: StepInfo) {
